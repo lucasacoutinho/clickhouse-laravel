@@ -3,7 +3,7 @@
     "description": "ClickHouse database driver for Laravel using native TCP, typed inserts, and no cURL dependency",
     "type": "library",
     "license": "MIT",
-    "homepage": "https://github.com/lucasacoutinho/clickhouse-laravel",
+    "homepage": "https://github.com/lucasacoutinho/clickhouse-php/tree/main/packages/laravel/laravel-clickhouse",
     "keywords": ["clickhouse", "laravel", "database", "analytics", "pdo", "native"],
     "authors": [
         {
@@ -62,7 +62,7 @@
         }
     },
     "support": {
-        "issues": "https://github.com/lucasacoutinho/clickhouse-laravel/issues",
+        "issues": "https://github.com/lucasacoutinho/clickhouse-php/issues",
         "source": "https://github.com/lucasacoutinho/clickhouse-laravel"
     },
     "archive": {

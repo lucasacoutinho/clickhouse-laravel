@@ -1,9 +1,6 @@
 name: Tests
 
 on:
-  push:
-    branches: [main, master]
-  pull_request:
   workflow_call:
     inputs:
       extension_version:
@@ -15,7 +12,7 @@ permissions:
   contents: read
 
 env:
-  NATIVE_EXTENSION_VERSION: ${{ inputs.extension_version || '1.6.4' }}
+  NATIVE_EXTENSION_VERSION: ${{ inputs.extension_version }}
 
 jobs:
   quality:
@@ -169,19 +166,10 @@ jobs:
 
       - name: Check out matching extensions
         id: extensions
-        env:
-          RELEASE_VERSION: ${{ inputs.extension_version }}
         run: |
           for extension in ext-clickhouse ext-clickhouse-pdo; do
             repo="https://github.com/lucasacoutinho/${extension}.git"
             ref="refs/tags/v${NATIVE_EXTENSION_VERSION}"
-            if [[ -z "$RELEASE_VERSION" ]]; then
-              # Branch CI can exercise the matching version before it is tagged.
-              tag=$(git ls-remote --tags "$repo" "$ref")
-              if [[ -z "$tag" ]]; then
-                ref=refs/heads/main
-              fi
-            fi
             dir="/tmp/build/$extension"
             git init -q "$dir"
             git -C "$dir" remote add origin "$repo"

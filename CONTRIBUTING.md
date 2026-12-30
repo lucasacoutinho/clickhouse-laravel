@@ -1,5 +1,8 @@
 # Contributing
 
+Send pull requests to [clickhouse-php](https://github.com/lucasacoutinho/clickhouse-php).
+Run the commands below from `packages/laravel/laravel-clickhouse`.
+
 ## Local requirements
 
 - PHP 8.2 or newer

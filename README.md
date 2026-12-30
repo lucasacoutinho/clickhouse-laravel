@@ -5,7 +5,7 @@
     <a href="https://github.com/lucasacoutinho/ext-clickhouse-pdo">pdo_clickhouse</a>.
   </p>
   <p>
-    <a href="https://github.com/lucasacoutinho/clickhouse-laravel/actions/workflows/tests.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/lucasacoutinho/clickhouse-laravel/tests.yml?branch=main&style=for-the-badge&labelColor=000000"></a>
+    <a href="https://github.com/lucasacoutinho/clickhouse-php/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/lucasacoutinho/clickhouse-php/ci.yml?branch=main&style=for-the-badge&labelColor=000000"></a>
     <a href="https://packagist.org/packages/lucasacoutinho/clickhouse-laravel"><img alt="Packagist version" src="https://img.shields.io/packagist/v/lucasacoutinho/clickhouse-laravel?style=for-the-badge&labelColor=000000"></a>
     <a href="#requirements"><img alt="PHP 8.2 or newer" src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=for-the-badge&logo=php&logoColor=white&labelColor=000000"></a>
     <a href="https://github.com/lucasacoutinho/clickhouse-laravel/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/lucasacoutinho/clickhouse-laravel?style=for-the-badge&labelColor=000000"></a>
