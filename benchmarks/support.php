@@ -132,6 +132,17 @@ function measure(
     ];
 }
 
+function peakRssKilobytes(): int
+{
+    $status = (string) file_get_contents('/proc/self/status');
+
+    if (preg_match('/^VmHWM:\s+(\d+) kB$/m', $status, $match) !== 1) {
+        throw new RuntimeException('VmHWM is unavailable.');
+    }
+
+    return (int) $match[1];
+}
+
 function packageVersion(string $package): string
 {
     return InstalledVersions::isInstalled($package)

@@ -211,7 +211,7 @@ $result = [
         : 'ClickHouse HTTP through Guzzle',
     'source' => $stack === 'native'
         ? environment('NATIVE_SOURCE_REF', 'working-tree')
-        : 'laravel-clickhouse/laravel-clickhouse 1.1.3',
+        : 'laravel-clickhouse/laravel-clickhouse '.packageVersion('laravel-clickhouse/laravel-clickhouse'),
     'runtime' => [
         'php' => PHP_VERSION,
         'laravel_framework' => packageVersion('laravel/framework'),

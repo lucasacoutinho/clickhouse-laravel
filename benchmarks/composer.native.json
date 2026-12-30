@@ -2,6 +2,7 @@
     "name": "lucasacoutinho/clickhouse-laravel-native-benchmark",
     "description": "Isolated benchmark fixture for lucasacoutinho/clickhouse-laravel",
     "type": "project",
+    "license": "MIT",
     "repositories": [
         {
             "type": "path",
@@ -16,7 +17,7 @@
     ],
     "require": {
         "php": "^8.5",
-        "laravel/framework": "13.39.0",
+        "laravel/framework": "13.50.0",
         "lucasacoutinho/clickhouse-laravel": "dev-main"
     },
     "config": {

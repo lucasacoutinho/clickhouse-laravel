@@ -1,6 +1,7 @@
 services:
   clickhouse:
-    image: clickhouse/clickhouse-server:26.6.2.81
+    image: clickhouse/clickhouse-server:26.8.81.5
+    cpuset: "${BENCHMARK_SERVER_CPUS:-}"
     environment:
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
       CLICKHOUSE_PASSWORD: ""
@@ -13,7 +14,8 @@ services:
       retries: 30
 
   benchmark:
-    image: clickhouse-laravel-benchmark:local
+    image: ${BENCHMARK_IMAGE:-clickhouse-laravel-benchmark:local}
+    cpuset: "${BENCHMARK_CLIENT_CPUS:-}"
     build:
       context: ..
       dockerfile: benchmarks/Dockerfile
@@ -27,6 +29,7 @@ services:
       BENCHMARK_CLICKHOUSE_HTTP_PORT: 8123
       BENCHMARK_CLICKHOUSE_NATIVE_PORT: 9000
       BENCHMARK_DATABASE: default
+      BENCHMARK_AUTOLOAD: /opt/native/vendor/autoload.php
       NATIVE_SOURCE_REF: ${NATIVE_SOURCE_REF:-working-tree}
     volumes:
       - ${BENCHMARK_RESULTS_DIR}:/results

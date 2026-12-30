@@ -1,3 +1,5 @@
+SELECT throwIf(getSetting('async_insert') != 0, 'The benchmarks require synchronous inserts') FORMAT Null;
+
 DROP TABLE IF EXISTS benchmark_events SYNC;
 
 CREATE TABLE benchmark_events

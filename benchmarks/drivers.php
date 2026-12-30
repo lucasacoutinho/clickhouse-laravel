@@ -187,17 +187,6 @@ function sinkRows(int $count): array
     );
 }
 
-function peakRssKilobytes(): int
-{
-    $status = (string) file_get_contents('/proc/self/status');
-
-    if (preg_match('/^VmHWM:\s+(\d+) kB$/m', $status, $match) !== 1) {
-        throw new RuntimeException('VmHWM is unavailable.');
-    }
-
-    return (int) $match[1];
-}
-
 function assertWindow(mixed $rows, int $start, int $count): void
 {
     if (

@@ -124,9 +124,15 @@ if (isset($connection)) {
     }
 }
 
+foreach ($workloads as $name => $metric) {
+    printf("%s %s: %.3f ms\n", $driver, $name, $metric['median_ms']);
+}
+
 $result = [
     'driver' => $driver,
     'php' => PHP_VERSION,
+    'ext_clickhouse' => phpversion('clickhouse'),
+    'ext_pdo_clickhouse' => phpversion('pdo_clickhouse'),
     'server' => field($select('SELECT version() AS version')[0], 'version'),
     'laravel' => packageVersion('laravel/framework'),
     'workloads' => $workloads,
