@@ -5,12 +5,17 @@ on:
     branches: [main, master]
   pull_request:
   workflow_call:
+    inputs:
+      extension_version:
+        description: Version of both native extensions for the Laravel release
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 env:
-  NATIVE_EXTENSION_VERSION: 1.6.3
+  NATIVE_EXTENSION_VERSION: ${{ inputs.extension_version || '1.6.4' }}
 
 jobs:
   quality:
@@ -162,21 +167,38 @@ jobs:
             make \
             pkg-config
 
-      - name: Clone released extensions
+      - name: Check out matching extensions
+        id: extensions
+        env:
+          RELEASE_VERSION: ${{ inputs.extension_version }}
         run: |
-          git clone --branch "v${NATIVE_EXTENSION_VERSION}" --depth 1 --recurse-submodules \
-            https://github.com/lucasacoutinho/ext-clickhouse.git /tmp/build/ext-clickhouse
-          git clone --branch "v${NATIVE_EXTENSION_VERSION}" --depth 1 \
-            https://github.com/lucasacoutinho/ext-clickhouse-pdo.git /tmp/build/ext-clickhouse-pdo
+          for extension in ext-clickhouse ext-clickhouse-pdo; do
+            repo="https://github.com/lucasacoutinho/${extension}.git"
+            ref="refs/tags/v${NATIVE_EXTENSION_VERSION}"
+            if [[ -z "$RELEASE_VERSION" ]]; then
+              # Branch CI can exercise the matching version before it is tagged.
+              tag=$(git ls-remote --tags "$repo" "$ref")
+              if [[ -z "$tag" ]]; then
+                ref=refs/heads/main
+              fi
+            fi
+            dir="/tmp/build/$extension"
+            git init -q "$dir"
+            git -C "$dir" remote add origin "$repo"
+            git -C "$dir" fetch --depth=1 origin "$ref"
+            git -C "$dir" checkout --detach FETCH_HEAD
+            git -C "$dir" submodule update --init --recursive
+            echo "$extension=$(git -C "$dir" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          done
 
       - name: Cache compiled extensions
         id: ext-cache
         uses: actions/cache@v6
         with:
           path: /tmp/ext-compiled
-          key: clickhouse-extensions-v${{ env.NATIVE_EXTENSION_VERSION }}-php${{ matrix.php }}-${{ runner.os }}-${{ runner.arch }}
+          key: clickhouse-${{ steps.extensions.outputs.ext-clickhouse }}-${{ steps.extensions.outputs.ext-clickhouse-pdo }}-php${{ matrix.php }}-${{ runner.os }}-${{ runner.arch }}
 
-      - name: Build released extensions
+      - name: Build extensions
         if: steps.ext-cache.outputs.cache-hit != 'true'
         run: |
           cd /tmp/build/ext-clickhouse
@@ -203,7 +225,7 @@ jobs:
           echo "extension=clickhouse.so" | sudo tee "${php_ini_dir}/30-clickhouse.ini"
           echo "extension=pdo_clickhouse.so" | sudo tee "${php_ini_dir}/31-pdo_clickhouse.ini"
 
-      - name: Verify extension releases
+      - name: Verify extension versions
         run: |
           # shellcheck disable=SC2016
           php -r '

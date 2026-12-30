@@ -69,6 +69,30 @@ class ClickHouseConnectorTest extends TestCase
         }
     }
 
+    public function test_dsn_supports_optional_millisecond_timeouts_including_zero(): void
+    {
+        $defaults = $this->getDsn([]);
+        $this->assertSame($defaults, $this->getDsn(['recv_timeout_ms' => null, 'send_timeout_ms' => null]));
+        $this->assertSame(
+            $defaults.';recv_timeout_ms=0;send_timeout_ms=2147483647',
+            $this->getDsn(['recv_timeout_ms' => '0', 'send_timeout_ms' => 2147483647]),
+        );
+    }
+
+    public function test_invalid_millisecond_timeouts_are_rejected(): void
+    {
+        foreach (['recv_timeout_ms', 'send_timeout_ms'] as $option) {
+            foreach ([-1, 1.5, true, '2147483648', '1;ssl=false'] as $value) {
+                try {
+                    $this->getDsn([$option => $value]);
+                    $this->fail("Accepted an invalid {$option}.");
+                } catch (\InvalidArgumentException $exception) {
+                    $this->assertStringContainsString($option, $exception->getMessage());
+                }
+            }
+        }
+    }
+
     public function test_dsn_with_buffer_limits(): void
     {
         $dsn = $this->getDsn([

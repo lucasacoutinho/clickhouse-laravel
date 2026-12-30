@@ -45,6 +45,13 @@ class ClickHouseConnector extends Connector implements ConnectorInterface
             }
         }
 
+        foreach (['recv_timeout_ms', 'send_timeout_ms'] as $option) {
+            if (isset($config[$option])) {
+                $value = $this->integer($config[$option], $option, 0, 2147483647);
+                $dsn .= ';'.$option.'='.$value;
+            }
+        }
+
         $tlsOptions = [
             'ca_path' => $config['ssl_ca_path'] ?? $config['ca_path'] ?? null,
             'ca_file' => $config['ssl_ca_file'] ?? $config['ca_file'] ?? null,
@@ -190,7 +197,9 @@ class ClickHouseConnector extends Connector implements ConnectorInterface
 
     private function integer(mixed $value, string $label, int $minimum, int $maximum): int
     {
-        $validated = filter_var($value, FILTER_VALIDATE_INT);
+        $validated = is_int($value) || is_string($value)
+            ? filter_var($value, FILTER_VALIDATE_INT)
+            : false;
 
         if ($validated === false || $validated < $minimum || $validated > $maximum) {
             throw new InvalidArgumentException(

@@ -4,7 +4,7 @@
 
 - PHP 8.2 or newer
 - Composer 2
-- `ext-clickhouse` and `ext-pdo_clickhouse` 1.6.0 or newer within 1.6.x
+- `ext-clickhouse` and `ext-pdo_clickhouse` 1.6.4 or newer within 1.6.x
 - Two ClickHouse instances for cluster integration tests
 
 Install dependencies:

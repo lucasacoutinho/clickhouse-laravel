@@ -36,6 +36,7 @@ $count = 16_384;
 $queries = [
     'decimal' => 'SELECT number AS id, toDecimal64(toInt64(number) - 8192, 4) AS value',
     'array' => 'SELECT number AS id, arrayMap(x -> toUInt32(number + x), range(32)) AS value',
+    'map' => 'SELECT number AS id, mapFromArrays(range(8), arrayMap(x -> toUInt32(number + x), range(8))) AS value',
 ];
 $workloads = [];
 foreach ($queries as $type => $query) {
@@ -50,7 +51,11 @@ foreach ($queries as $type => $query) {
                 throw new RuntimeException('Unexpected result size.');
             }
             foreach ($rows as $i => $row) {
-                $expected = $type === 'decimal' ? ($i - 8192).'.0000' : range($i, $i + 31);
+                $expected = match ($type) {
+                    'decimal' => ($i - 8192).'.0000',
+                    'array' => range($i, $i + 31),
+                    'map' => range($i, $i + 7),
+                };
                 if (field($row, 'id') !== $i || field($row, 'value') !== $expected) {
                     throw new RuntimeException("Unexpected {$type} at row {$i}.");
                 }
@@ -84,25 +89,39 @@ $workloads['invoice_lines'] = measure(
 );
 
 if (isset($connection)) {
-    $connection->statement('CREATE TEMPORARY TABLE bench_insert (id UInt32, category UInt16, value Float64, payload String)');
+    $connection->statement('SET async_insert = 0');
+    $connection->statement('CREATE TEMPORARY TABLE bench_insert (id UInt32, category UInt16, value Float64, payload String, enabled Bool DEFAULT false)');
     $batch = array_map(static fn (int $i): array => [
         'id' => $i, 'category' => $i % 100, 'value' => $i / 2, 'payload' => "event-{$i}",
     ], range(1, 10_000));
-    $workloads['insert_10k'] = measure(
-        'Laravel Query Builder insert of 10,000 rows',
-        3,
-        15,
-        static fn (): bool => $connection->table('bench_insert')->insert($batch),
-        static function (bool $ok) use ($connection): void {
-            $stats = $connection->selectOne("SELECT count() AS n, uniqExact(id) AS ids,
+    $booleanBatch = array_map(static fn (array $row): array => $row + ['enabled' => $row['id'] % 2 === 0], $batch);
+    $types = ['id' => 'UInt32', 'category' => 'UInt16', 'value' => 'Float64', 'payload' => 'String', 'enabled' => 'Bool'];
+    $inserts = [
+        'insert_10k' => static fn (): bool => $connection->table('bench_insert')->insert($batch),
+        'insert_bool_10k' => static fn (): bool => $connection->table('bench_insert')->insert($booleanBatch),
+    ];
+    if (function_exists('pdo_clickhouse_insert_block') && method_exists($connection->table('bench_insert'), 'insertNative')) {
+        $inserts['insert_native_10k'] = static fn (): bool => $connection->table('bench_insert')->insertNative($booleanBatch, $types);
+    }
+
+    foreach ($inserts as $label => $insert) {
+        $workloads[$label] = measure(
+            "Laravel {$label}",
+            3,
+            15,
+            $insert,
+            static function (bool $ok) use ($connection, $label): void {
+                $enabled = $label === 'insert_10k' ? 'false' : '(id % 2 = 0)';
+                $stats = $connection->selectOne("SELECT count() AS n, uniqExact(id) AS ids,
                 countIf(id BETWEEN 1 AND 10000 AND category = id % 100 AND value = id / 2
-                    AND payload = concat('event-', toString(id))) AS valid FROM bench_insert");
-            if (! $ok || $stats->n !== 10_000 || $stats->ids !== 10_000 || $stats->valid !== 10_000) {
-                throw new RuntimeException('Incorrect batch insert.');
-            }
-            $connection->statement('TRUNCATE TABLE bench_insert');
-        },
-    );
+                    AND enabled = {$enabled} AND payload = concat('event-', toString(id))) AS valid FROM bench_insert");
+                if (! $ok || $stats->n !== 10_000 || $stats->ids !== 10_000 || $stats->valid !== 10_000) {
+                    throw new RuntimeException("Incorrect {$label} batch insert.");
+                }
+                $connection->statement('TRUNCATE TABLE bench_insert');
+            },
+        );
+    }
 }
 
 $result = [

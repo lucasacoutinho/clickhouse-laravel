@@ -45,6 +45,28 @@ class ClickHouseSchemaGrammarTest extends TestCase
         $this->assertStringContainsString('ORDER BY (`id`)', $sql);
     }
 
+    public function test_decimal_precision_is_limited_to_the_native_driver_range(): void
+    {
+        $bp = $this->blueprint();
+        $bp->decimal('fraction', 1, 1);
+        $bp->decimal('amount', 38, 0);
+
+        $sql = $this->compileCreate($bp);
+        $this->assertStringContainsString('Decimal(1, 1)', $sql);
+        $this->assertStringContainsString('Decimal(38, 0)', $sql);
+
+        foreach ([[0, 0], [39, 2], [9, -1], [9, 10]] as [$precision, $scale]) {
+            $invalid = $this->blueprint();
+            $invalid->decimal('amount', $precision, $scale);
+            try {
+                $this->compileCreate($invalid);
+                $this->fail("Accepted Decimal({$precision}, {$scale}).");
+            } catch (\InvalidArgumentException $exception) {
+                $this->assertStringContainsString('precision 1-38', $exception->getMessage());
+            }
+        }
+    }
+
     public function test_create_default_engine(): void
     {
         $bp = $this->blueprint();

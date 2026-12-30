@@ -134,7 +134,44 @@ trait CompilesMutations
         return ' '.$this->compileSettings($query, $query->querySettings);
     }
 
+    public function nativeInsertTable(ClickHouseQueryBuilder $query, string $prefix): string
+    {
+        $this->assertInsertIsLocal($query);
+        $clause = $this->unsupportedWriteClause($query);
+        if (
+            $clause !== null || $query->wheres !== [] || $query->columns !== null
+            || $query->distinct !== false || $query->aggregate !== null || $query->lock !== null
+            || $query->indexHint !== null || $query->groupLimit !== null || $query->getBindings() !== []
+        ) {
+            throw new ClickHouseGrammarException(
+                'ClickHouse native inserts only support a table name and query settings.'
+            );
+        }
+
+        if (! is_string($query->from) || substr_count($query->from, '.') > 1) {
+            throw new ClickHouseGrammarException('ClickHouse native inserts require a plain table name.');
+        }
+
+        $parts = explode('.', $query->from);
+        $table = ClickHouseSql::token(array_pop($parts), 'native table name');
+        $table = ClickHouseSql::token($prefix.$table, 'prefixed native table name');
+
+        return $parts === [] ? $table : ClickHouseSql::token($parts[0], 'database name').'.'.$table;
+    }
+
     protected function assertMutationClausesAreSupported(Builder $query): void
+    {
+        $clause = $this->unsupportedWriteClause($query);
+        if ($clause === 'PREWHERE') {
+            throw ClickHouseGrammarException::preWhereOnMutation();
+        }
+
+        if ($clause !== null) {
+            throw ClickHouseGrammarException::unsupportedMutationClause($clause);
+        }
+    }
+
+    private function unsupportedWriteClause(Builder $query): ?string
     {
         foreach ([
             'JOIN' => $query->joins ?? null,
@@ -146,16 +183,16 @@ trait CompilesMutations
             'UNION' => $query->unions ?? null,
         ] as $clause => $value) {
             if ($value !== null && $value !== []) {
-                throw ClickHouseGrammarException::unsupportedMutationClause($clause);
+                return $clause;
             }
         }
 
         if (! $query instanceof ClickHouseQueryBuilder) {
-            return;
+            return null;
         }
 
         if ($query->preWheres !== []) {
-            throw ClickHouseGrammarException::preWhereOnMutation();
+            return 'PREWHERE';
         }
 
         foreach ([
@@ -166,19 +203,14 @@ trait CompilesMutations
             'SAMPLE' => $query->sampleClause,
             'FORMAT' => $query->outputFormat,
             'WITH FILL' => $query->withFills,
+            'INTERPOLATE' => $query->interpolateColumns,
         ] as $clause => $value) {
             if ($value !== null && $value !== []) {
-                throw ClickHouseGrammarException::unsupportedMutationClause($clause);
+                return $clause;
             }
         }
 
-        if ($query->useFinal) {
-            throw ClickHouseGrammarException::unsupportedMutationClause('FINAL');
-        }
-
-        if ($query->interpolateColumns !== []) {
-            throw ClickHouseGrammarException::unsupportedMutationClause('INTERPOLATE');
-        }
+        return $query->useFinal ? 'FINAL' : null;
     }
 
     protected function assertInsertIsLocal(Builder $query): void

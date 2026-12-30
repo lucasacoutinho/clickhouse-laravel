@@ -1,5 +1,7 @@
 parameters:
     level: max
+    scanFiles:
+        - tests/clickhouse.stub
     paths:
         - src
     reportUnmatchedIgnoredErrors: true

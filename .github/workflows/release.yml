@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Semantic version without the v prefix (for example, 1.0.0)
+        description: Matching extension version without the v prefix (for example, 1.6.4)
         required: true
         type: string
 
@@ -118,6 +118,8 @@ jobs:
     name: Complete test matrix
     needs: validate
     uses: ./.github/workflows/tests.yml
+    with:
+      extension_version: ${{ needs.validate.outputs.version }}
     permissions:
       contents: read
 

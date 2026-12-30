@@ -49,17 +49,16 @@ final class Parallel
         foreach ($queries as $key => $query) {
             if ($query instanceof EloquentBuilder) {
                 $query = $query->applyScopes();
-                $baseQuery = $query->toBase();
-                $connection = $query->getConnection();
+                $baseQuery = $query->getQuery();
             } elseif ($query instanceof ClickHouseQueryBuilder) {
                 $baseQuery = $query;
-                $connection = $query->getConnection();
             } else {
                 throw new InvalidArgumentException(
                     'Parallel ClickHouse queries must use the ClickHouse query builder or Eloquent.'
                 );
             }
 
+            $connection = $baseQuery->getConnection();
             if (! $connection instanceof ClickHouseConnection) {
                 throw new InvalidArgumentException(
                     'Parallel queries must use a ClickHouse connection.'
@@ -137,6 +136,7 @@ final class Parallel
     {
         $manager = app(ConcurrencyManager::class);
 
+        /** @var mixed $executor Earlier framework versions return mixed. */
         $executor = $manager->driver($driver);
 
         if (! $executor instanceof Driver) {

@@ -43,6 +43,22 @@ class ParallelTest extends TestCase
         $this->assertSame(2, $results['models']->first()->id);
     }
 
+    public function test_parallel_get_applies_an_eloquent_scope_once(): void
+    {
+        $calls = 0;
+        $query = ParallelTestModel::query()->withGlobalScope('tenant', function ($builder) use (&$calls): void {
+            $calls++;
+            $builder->where('tenant_id', 42);
+        });
+        $executor = $this->createStub(Driver::class);
+        $executor->method('run')->willReturn([[]]);
+
+        Parallel::get([$query], executor: $executor);
+
+        $this->assertSame(1, $calls);
+        $this->assertSame([], $query->getQuery()->getBindings());
+    }
+
     public function test_parallel_get_applies_query_callbacks(): void
     {
         $executor = $this->createStub(Driver::class);

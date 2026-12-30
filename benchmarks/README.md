@@ -5,8 +5,9 @@ The benchmark scripts cover the following workloads.
 - `run-drivers.sh` compares PHP ClickHouse drivers directly, without a framework.
 - `run.sh` compares this package with `laravel-clickhouse/laravel-clickhouse`
   1.1.3 and its default Guzzle HTTP transport.
-- `client-workloads.php` measures typed reads through each native API and bulk
-  inserts through the Laravel query builder.
+- `client-workloads.php` measures decimal, array and map reads through each
+  native API. It checks the values of 10,000 rows per Laravel write using
+  SQL inserts with and without booleans and typed blocks when available.
 
 The two comparison scripts use one shared client image, so the PHP build, operating system, CPU
 allocation, and Docker network are identical. Both use the same ClickHouse
@@ -17,6 +18,31 @@ The server runs with `async_insert=0` (`clickhouse-users.xml`). ClickHouse 26.6
 enables async inserts by default, and the server then holds every client insert
 for at least 50 ms. That wait is identical for every driver and hides their
 cost, so it made every insert look like a 60 ms tie.
+
+## Local 1.6.4 comparison
+
+Two runs used PHP 8.5.14, Laravel 13.50.0 and ClickHouse 26.6.8.7 over
+local TCP. The second run reversed the order. The baselines were
+`77ab8ed`, `ec50085` and `69de7e1` respectively for the native extension,
+PDO and Laravel. Both builds used the same compiler flags. Each pair
+below shows the median milliseconds from the two runs of
+`client-workloads.php`. Lower is faster.
+
+| Workload | Previous versions | 1.6.4 candidate |
+| --- | --- | --- |
+| Native client, 16,384 maps of eight entries | 17.81 / 15.13 | 10.97 / 11.37 |
+| PDO, same maps | 13.16 / 15.85 | 9.16 / 9.83 |
+| Laravel, same maps | 13.14 / 17.30 | 10.00 / 10.39 |
+| Laravel, SQL insert of 10,000 rows with booleans | 35.61 / 36.83 | 13.71 / 17.54 |
+| Laravel, typed insert of the same rows | unavailable | 11.37 / 13.88 |
+
+The results are specific to these workloads. Other reads varied in both
+directions. For example, PDO array reads took 11.38 / 12.39 ms before
+and 12.80 / 15.17 ms with the candidate. To check this difference, a
+second PDO comparison pinned both clients to the same CPU core. Four
+runs per build alternated the starting version. The median of those
+runs was 8.41 ms before and 7.90 ms after for arrays, and 9.65 ms before
+and 5.42 ms after for maps.
 
 ## Native stack changes, November 26, 2026
 

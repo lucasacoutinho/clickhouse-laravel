@@ -1,0 +1,31 @@
+<?php
+
+// Signatures used by the extension-free static analysis jobs.
+namespace ClickHouse\Driver {
+    final class Block
+    {
+        public function appendColumn(string $name, Column $column): void {}
+    }
+
+    final class Column
+    {
+        /** @param array<array-key, mixed> $values */
+        public static function create(string $typeName, array $values): Column {}
+    }
+}
+
+namespace ClickHouse\Driver\Exception {
+    class ClickHouseException extends \RuntimeException {}
+
+    class ServerException extends ClickHouseException {}
+}
+
+namespace {
+    /** @param array<string, bool|float|int|string|null>|null $settings */
+    function pdo_clickhouse_insert_block(
+        PDO $pdo,
+        string $table,
+        ClickHouse\Driver\Block $block,
+        ?array $settings = null,
+    ): int {}
+}

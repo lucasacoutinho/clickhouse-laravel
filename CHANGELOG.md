@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Stream results with `cursor()` and send typed blocks with `insertNative()`
+  over the active PDO session.
+- Scope query IDs with `withQueryId()`, inspect `lastQueryStats()` and set
+  separate receive and send timeouts in milliseconds.
+
+### Fixed
+
+- Reject insert rows with mismatched column names, apply Eloquent scopes
+  once in parallel queries and distinguish server errors from lost connections.
+- Check decimal precision and scale against native driver limits.
+
+### Changed
+
+- Align the Laravel package version with `ext-clickhouse` and
+  `ext-clickhouse-pdo`, moving from 1.4.3 directly to 1.6.4.
+- Require both extensions at 1.6.4 or later within 1.6.x. Test each Laravel
+  release against the matching extension tags.
+- Compile booleans directly in literal inserts and accept generators in
+  `insertChunked()`.
+
 ## [1.4.3] - 2026-11-26
 
 ### Changed

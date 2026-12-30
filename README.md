@@ -14,12 +14,13 @@
 
 ## Getting started
 
-Install the matching v1.6 native extensions with
-[PIE](https://github.com/php/pie):
+This branch targets 1.6.4. Before the matching packages are published,
+build both extensions from their source checkouts. Once published, install
+the pair with [PIE](https://github.com/php/pie).
 
 ```bash
-pie install "lucasacoutinho/ext-clickhouse:~1.6.0"
-pie install "lucasacoutinho/ext-clickhouse-pdo:~1.6.0"
+pie install "lucasacoutinho/ext-clickhouse:~1.6.4"
+pie install "lucasacoutinho/ext-clickhouse-pdo:~1.6.4"
 ```
 
 Install the Laravel package:
@@ -48,13 +49,15 @@ all use the native driver. The package does not add an HTTP or cURL transport.
 | --- | --- |
 | PHP | 8.2 or newer |
 | Laravel | 12 or 13 |
-| `ext-clickhouse` | 1.6.0 or newer within 1.6.x |
-| `ext-pdo_clickhouse` | 1.6.0 or newer within 1.6.x |
+| `ext-clickhouse` | 1.6.4 or newer within 1.6.x |
+| `ext-pdo_clickhouse` | 1.6.4 or newer within 1.6.x |
 | ClickHouse | 26.3 or newer recommended |
 
 The two native extensions share C++ types, so their minor release lines must
-match. PHP 8.6 requires version 1.6.3 or newer of both extensions.
-Integration CI pins the pair to v1.6.3 and covers ClickHouse 26.3, 26.6, and 26.8.
+match. Use the same patch of both for the native block API.
+Starting with v1.6.4, this package and both extensions share a release number.
+Release CI tests those exact extension tags against ClickHouse 26.3, 26.6,
+and 26.8.
 
 The default native TCP port is `9000`. TLS endpoints, including ClickHouse
 Cloud, commonly use port `9440`.
@@ -72,6 +75,8 @@ CLICKHOUSE_USERNAME=default
 CLICKHOUSE_PASSWORD=
 CLICKHOUSE_COMPRESSION=lz4
 CLICKHOUSE_TIMEOUT=5
+CLICKHOUSE_RECV_TIMEOUT_MS=0
+CLICKHOUSE_SEND_TIMEOUT_MS=0
 CLICKHOUSE_PERSISTENT=false
 # Optional; omit both to use the native driver's defaults.
 # CLICKHOUSE_MAX_BUFFERED_ROWS=
@@ -95,8 +100,12 @@ CLICKHOUSE_TRANSACTIONS=throw
 attributes can be supplied through `options`; the connector always enables
 exception mode.
 
-SELECT results are buffered by the native PDO driver before Laravel fetches
-them. Set `max_buffered_rows` and `max_buffered_bytes` in the connection
+The connection timeout is in seconds. `recv_timeout_ms` and `send_timeout_ms`
+are socket timeouts in milliseconds from 0 through 2147483647. The default
+of zero disables each timeout.
+
+Ordinary SELECT queries buffer results before Laravel fetches them.
+Set `max_buffered_rows` and `max_buffered_bytes` in the connection
 configuration to reject results that exceed the configured row count or
 serialized result byte budget:
 
@@ -351,6 +360,51 @@ DB::connection('clickhouse')
     ->async(wait: true)
     ->insert($rows);
 ```
+
+Use `insertNative()` with an explicit column type map to send blocks over
+the active PDO connection. The column names must match each input row.
+Pass PHP scalars, arrays and nulls. Use decimal strings for exact amounts.
+
+```php
+$db = DB::connection('clickhouse');
+$db->table('events')->insertNative(
+    [
+        ['id' => 1, 'amount' => '123.00', 'tags' => ['web', 'paid']],
+        ['id' => 2, 'amount' => '0.25', 'tags' => []],
+    ],
+    ['id' => 'UInt64', 'amount' => 'Decimal(12, 2)', 'tags' => 'Array(String)'],
+    chunkSize: 10_000,
+);
+```
+
+`insertChunked()` and `insertNative()` both accept generators. Array inputs
+are checked for consistent keys before the first write. Streams are validated
+as they arrive. A later error can leave earlier chunks committed. A native
+insert requires a plain table name and supports query settings. Column
+types must match the table. Integers represent whole decimal units. The
+driver rejects excess fractional digits and precision above 38.
+
+### Streaming and query IDs
+
+```php
+$db = DB::connection('clickhouse');
+$db->withQueryId('events-42', function ($connection) {
+    foreach ($connection->table('events')->orderBy('id')->cursor() as $row) {
+        echo $row->id, "\n";
+    }
+});
+$stats = $db->lastQueryStats();
+```
+
+Consume lazy results inside the callback. The connection restores the
+previous query ID when the callback exits. The stats array contains the
+last query's `query_id`, `rows`, `bytes`, `total_rows`, `written_rows` and
+`written_bytes`. Chunked writes report the most recent block.
+
+`cursor()` reads one native block at a time and bypasses the buffered result
+limits. Finish iteration or release the iterator before running another
+query on the same PDO. A failure after streaming starts ends the cursor
+without replaying rows.
 
 ### Mutations
 

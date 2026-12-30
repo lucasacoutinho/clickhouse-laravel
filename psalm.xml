@@ -16,6 +16,9 @@
             <directory name="vendor"/>
         </ignoreFiles>
     </projectFiles>
+    <stubs>
+        <file name="tests/clickhouse.stub"/>
+    </stubs>
     <issueHandlers>
         <!-- #[Override] is only available from PHP 8.3; the package supports PHP 8.2. -->
         <MissingOverrideAttribute errorLevel="suppress"/>

@@ -17,6 +17,8 @@ use ClickHouse\Laravel\Query\Concerns\HasSample;
 use ClickHouse\Laravel\Query\Concerns\HasSetOperations;
 use ClickHouse\Laravel\Query\Concerns\HasSettings;
 use ClickHouse\Laravel\Query\Concerns\HasWithFill;
+use ClickHouse\Laravel\Support\ClickHouseSql;
+use ClickHouse\Laravel\Support\InsertRows;
 use DateTimeInterface;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Query\Builder;
@@ -155,9 +157,6 @@ class ClickHouseQueryBuilder extends Builder
             return true;
         }
 
-        /** @var list<array<array-key, mixed>>|array<array-key, array<array-key, mixed>> $rows */
-        $rows = is_array(reset($values)) ? $values : [$values];
-
         // Custom builders, grammars and connections may override how bindings are prepared.
         if (
             $this->beforeQueryCallbacks === []
@@ -165,12 +164,15 @@ class ClickHouseQueryBuilder extends Builder
             && $this->connection::class === ClickHouseConnection::class
             && $this->grammar::class === ClickHouseQueryGrammar::class
         ) {
+            // The literal compiler already checks every row's keys while encoding it.
+            $rows = is_array($values[array_key_first($values)]) ? $values : [$values];
             $sql = $this->grammar->compileLiteralInsert($this, $rows);
             if ($sql !== null) {
                 return $this->connection->insert($sql);
             }
         }
 
+        $rows = InsertRows::normalize($values);
         foreach ($rows as $key => $row) {
             ksort($row);
             $rows[$key] = $row;
@@ -196,27 +198,59 @@ class ClickHouseQueryBuilder extends Builder
     }
 
     /**
-     * Insert rows in chunks. ClickHouse performs best with batches of 10k+ rows.
+     * Validate arrays up front and consume streams one chunk at a time.
      *
-     * Usage:
-     *   DB::table('events')->insertChunked($millionRows, 50000);
-     *   Event::query()->insertChunked($rows);
+     * @param  iterable<array-key, mixed>  $values
      */
-    /**
-     * @param  array<array-key, mixed>  $values
-     */
-    public function insertChunked(array $values, int $chunkSize = 10000): bool
+    public function insertChunked(iterable $values, int $chunkSize = 10000): bool
     {
-        if (empty($values)) {
-            return true;
-        }
-
-        if ($chunkSize < 1) {
-            throw new InvalidArgumentException('ClickHouse insert chunk size must be at least 1.');
-        }
-
-        foreach (array_chunk($values, $chunkSize) as $chunk) {
+        foreach (InsertRows::chunks($values, $chunkSize) as $chunk) {
             if (! $this->insert($chunk)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Send typed blocks on the active PDO connection, in the declared column order.
+     *
+     * @param  iterable<array-key, mixed>  $rows
+     * @param  array<array-key, mixed>  $types  Column name => ClickHouse type
+     *
+     * @psalm-suppress MixedAssignment Column names and types are checked before use.
+     */
+    public function insertNative(iterable $rows, array $types, int $chunkSize = 10000): bool
+    {
+        if ($types === []) {
+            throw new InvalidArgumentException('ClickHouse native inserts require column types.');
+        }
+
+        $columns = [];
+        foreach ($types as $name => $type) {
+            if (! is_string($name) || ! is_string($type)) {
+                throw new InvalidArgumentException('ClickHouse column names and types must be strings.');
+            }
+
+            $columns[ClickHouseSql::token($name, 'native column name')] = ClickHouseSql::nonEmpty(
+                $type, 'native column type',
+            );
+        }
+
+        foreach (InsertRows::chunks($rows, $chunkSize, $columns) as $chunk) {
+            $this->applyBeforeQueryCallbacks();
+            $connection = $this->clickHouseConnection();
+            $grammar = $this->grammar;
+
+            if (! $grammar instanceof ClickHouseQueryGrammar) {
+                throw new \LogicException('ClickHouse inserts require ClickHouseQueryGrammar.');
+            }
+
+            $table = $grammar->nativeInsertTable($this, $connection->getTablePrefix());
+            $sql = $grammar->compileInsertFormat($this, 'Native', array_keys($columns));
+
+            if (! $connection->insertNativeBlock($sql, $table, $columns, $chunk, $this->querySettings)) {
                 return false;
             }
         }

@@ -22,6 +22,8 @@ return [
 
     'compression' => env('CLICKHOUSE_COMPRESSION'),
     'timeout' => env('CLICKHOUSE_TIMEOUT', 5),
+    'recv_timeout_ms' => env('CLICKHOUSE_RECV_TIMEOUT_MS'),
+    'send_timeout_ms' => env('CLICKHOUSE_SEND_TIMEOUT_MS'),
     'persistent' => env('CLICKHOUSE_PERSISTENT', false),
 
     'max_buffered_rows' => env('CLICKHOUSE_MAX_BUFFERED_ROWS'),

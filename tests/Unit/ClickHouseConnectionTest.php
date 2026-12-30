@@ -10,6 +10,7 @@ use ClickHouse\Laravel\Schema\ClickHouseSchemaBuilder;
 use ClickHouse\Laravel\Schema\ClickHouseSchemaGrammar;
 use ClickHouse\Laravel\Tests\TestCase;
 use PDO;
+use PDOException;
 use PDOStatement;
 
 class ClickHouseConnectionTest extends TestCase
@@ -199,6 +200,81 @@ class ClickHouseConnectionTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
         $this->connection(['transactions' => 'silent']);
+    }
+
+    public function test_connection_failures_use_sqlstate_and_ignore_server_error_text(): void
+    {
+        $connection = $this->connection();
+        $method = new \ReflectionMethod($connection, 'isConnectionFailure');
+
+        $failure = new PDOException('Transport unavailable');
+        $failure->errorInfo = ['08S01', 100, 'Transport unavailable'];
+        $this->assertTrue($method->invoke($connection, new \RuntimeException('Wrapper', 0, $failure)));
+        $this->assertTrue($method->invoke($connection, new PDOException('SQLSTATE[08006]: Failure')));
+        $this->assertTrue($method->invoke($connection, new PDOException('Socket error: read failed')));
+
+        $server = new PDOException("Unknown identifier socket_id in SELECT 'Broken pipe'");
+        $server->errorInfo = ['HY000', 47, 'Unknown identifier'];
+        $this->assertFalse($method->invoke($connection, $server));
+        $this->assertFalse($method->invoke($connection, new PDOException('Unknown identifier socket_id')));
+    }
+
+    public function test_cursor_binds_parameters_yields_falsey_values_and_closes_when_released(): void
+    {
+        $statement = $this->createMock(PDOStatement::class);
+        $statement->expects($this->once())->method('bindValue')->with(1, 1, PDO::PARAM_INT)->willReturn(true);
+        $statement->expects($this->once())->method('execute')->willReturn(true);
+        $statement->expects($this->once())->method('fetch')->with(PDO::FETCH_COLUMN)->willReturn(0);
+        $statement->expects($this->once())->method('closeCursor')->willReturn(true);
+
+        $options = defined('PDO::CLICKHOUSE_ATTR_STREAMING') ? [constant('PDO::CLICKHOUSE_ATTR_STREAMING') => true] : [];
+        $pdo = $this->createMock(PDO::class);
+        $pdo->expects($this->once())->method('prepare')->with('SELECT ?', $options)->willReturn($statement);
+        $connection = new ClickHouseConnection($pdo);
+        $cursor = $connection->cursor('SELECT ?', [true], false, [PDO::FETCH_COLUMN]);
+
+        $this->assertSame(0, $cursor->current());
+        unset($cursor);
+    }
+
+    public function test_cursor_closes_when_fetch_throws_and_does_not_retry_delivered_rows(): void
+    {
+        $statement = $this->createMock(PDOStatement::class);
+        $statement->method('execute')->willReturn(true);
+        $calls = 0;
+        $statement->expects($this->exactly(2))->method('fetch')->willReturnCallback(
+            static function () use (&$calls): object {
+                if (++$calls === 1) {
+                    return (object) ['id' => 1];
+                }
+
+                throw new PDOException('connection lost');
+            },
+        );
+        $statement->expects($this->once())->method('closeCursor')->willReturn(true);
+        $pdo = $this->createMock(PDO::class);
+        $pdo->expects($this->once())->method('prepare')->willReturn($statement);
+
+        $connection = new ClickHouseConnection($pdo, 'default', '', ['retries' => 1]);
+        $cursor = $connection->cursor('SELECT id FROM events');
+        $this->assertSame(1, $cursor->current()->id);
+        try {
+            $cursor->next();
+            $this->fail('The late fetch error was swallowed.');
+        } catch (PDOException $exception) {
+            $this->assertSame('connection lost', $exception->getMessage());
+            $this->assertNull($connection->getRawPdo());
+        }
+    }
+
+    public function test_pretend_cursor_logs_the_query_without_resolving_pdo(): void
+    {
+        $connection = new ClickHouseConnection(fn () => $this->fail('Resolved PDO while pretending.'));
+        $log = $connection->pretend(function () use ($connection): void {
+            $this->assertSame([], iterator_to_array($connection->cursor('SELECT 1')));
+        });
+
+        $this->assertSame('SELECT 1', $log[0]['query']);
     }
 
     public function test_read_queries_with_leading_comments_may_be_retried(): void

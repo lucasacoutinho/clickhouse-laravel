@@ -334,9 +334,9 @@ class ClickHouseSchemaGrammar extends Grammar
         $precision = $this->integerAttribute($column, 'total', 10);
         $scale = $this->integerAttribute($column, 'places', 2);
 
-        if ($precision < 1 || $precision > 76 || $scale < 0 || $scale > $precision) {
+        if ($precision < 1 || $precision > 38 || $scale < 0 || $scale > $precision) {
             throw new InvalidArgumentException(
-                'ClickHouse Decimal requires precision 1-76 and scale between 0 and precision.'
+                'ClickHouse Decimal requires precision 1-38 and scale between 0 and precision.'
             );
         }
 

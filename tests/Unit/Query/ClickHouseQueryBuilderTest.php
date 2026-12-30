@@ -453,18 +453,30 @@ class ClickHouseQueryBuilderTest extends TestCase
         });
         $connection->pretend(fn () => $this->builder()->from('events')->insert([
             ['b' => new Expression('if(?, 2, 3)'), 'a' => true],
-            ['c' => 5, 'a' => false],
+            ['b' => 5, 'a' => false],
         ]));
     }
 
-    public function test_insert_preserves_positional_order_for_different_row_keys(): void
+    public function test_insert_rejects_different_row_keys_before_running_callbacks(): void
     {
-        $log = $this->clickhouse()->pretend(fn () => $this->builder()->from('events')->insert([
+        $query = $this->builder()->from('events')->beforeQuery(fn () => $this->fail('Unexpected execution.'));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('same column names');
+
+        $query->insert([
             ['b' => 2, 'a' => 1],
             ['c' => 4, 'a' => 3],
-        ]));
+        ]);
+    }
 
-        $this->assertSame('insert into `events` (`a`, `b`) values (1, 2), (3, 4)', $log[0]['query']);
+    public function test_fast_literal_insert_handles_booleans_without_fallback(): void
+    {
+        $query = $this->builder()->from('events');
+        $this->assertSame(
+            'insert into `events` (`enabled`) values (1), (0)',
+            $query->getGrammar()->compileLiteralInsert($query, [['enabled' => true], ['enabled' => false]]),
+        );
     }
 
     public function test_insert_uses_overridden_grammar_compiler(): void

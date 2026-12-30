@@ -318,6 +318,7 @@ class ClickHouseQueryGrammar extends Grammar
     {
         return match (true) {
             $value === null => 'NULL',
+            is_bool($value) => $value ? '1' : '0',
             is_int($value) => (string) $value,
             is_float($value) => match (true) {
                 is_nan($value) => 'nan',
