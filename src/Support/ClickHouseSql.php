@@ -41,7 +41,6 @@ final class ClickHouseSql
         $escaped = preg_replace_callback(
             '/[\x00-\x1F\x7F]/',
             static function (array $match): string {
-                /** @psalm-suppress PossiblyUndefinedIntArrayOffset preg_replace supplies the full match. */
                 $character = $match[0];
 
                 return '\\x'.strtoupper(bin2hex($character));

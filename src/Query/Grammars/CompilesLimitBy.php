@@ -8,8 +8,6 @@ trait CompilesLimitBy
 {
     /**
      * @param  array{}|array{count: int, columns: list<string>}  $limitBy
-     *
-     * @psalm-suppress PossiblyUndefinedArrayOffset The empty shape returns above.
      */
     protected function compileLimitby(Builder $query, array $limitBy): string
     {

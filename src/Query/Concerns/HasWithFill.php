@@ -93,8 +93,6 @@ trait HasWithFill
      * @param  string  $to  End datetime string
      * @param  string  $step  Interval expression (e.g. '5 minute', '100 millisecond', '1 hour')
      * @param  int  $precision  DateTime64 precision (0=seconds, 3=ms, 6=us, 9=ns)
-     *
-     * @psalm-suppress PossiblyUndefinedIntArrayOffset preg_match defines both capture groups.
      */
     public function withFillTime(string $from, string $to, string $step, int $precision = 0): static
     {

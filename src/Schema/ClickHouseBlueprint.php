@@ -8,8 +8,6 @@ use Illuminate\Support\Fluent;
 
 /**
  * @api
- *
- * @psalm-suppress PropertyNotSetInConstructor Laravel owns inherited blueprint state.
  */
 class ClickHouseBlueprint extends Blueprint
 {
@@ -55,8 +53,6 @@ class ClickHouseBlueprint extends Blueprint
      *
      * @param  string  $engine  e.g. 'MergeTree()', 'ReplacingMergeTree(ver)',
      *                          'SummingMergeTree(amount)', 'Memory', 'Log'
-     *
-     * @psalm-suppress ImplementedReturnTypeMismatch Laravel documents engine() as a magic void method.
      */
     public function engine($engine): static
     {

@@ -1,7 +1,9 @@
 <?xml version="1.0"?>
+<!-- Psalm 7's bundled Laravel plugin looks for a PHAR-prefixed Illuminate facade that it does not ship. -->
 <psalm
     xmlns="https://getpsalm.org/schema/config"
     errorLevel="1"
+    loadLibraryPlugins="false"
     resolveFromConfigFile="true"
     findUnusedBaselineEntry="true"
     findUnusedPsalmSuppress="true"
@@ -18,6 +20,7 @@
     </projectFiles>
     <stubs>
         <file name="tests/clickhouse.stub"/>
+        <file name="tests/laravel-schema.stub"/>
     </stubs>
     <issueHandlers>
         <!-- #[Override] is only available from PHP 8.3; the package supports PHP 8.2. -->

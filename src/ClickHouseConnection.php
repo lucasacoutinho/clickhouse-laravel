@@ -2,6 +2,7 @@
 
 namespace ClickHouse\Laravel;
 
+use BackedEnum;
 use ClickHouse\Driver\Block;
 use ClickHouse\Driver\Column;
 use ClickHouse\Driver\Exception\ServerException;
@@ -23,6 +24,7 @@ use PDOException;
 use PDOStatement;
 use ReflectionClass;
 use Throwable;
+use UnitEnum;
 use WeakMap;
 
 /**
@@ -85,6 +87,10 @@ class ClickHouseConnection extends Connection
 
     public function table($table, $as = null, bool $final = false): ClickHouseQueryBuilder
     {
+        if ($table instanceof UnitEnum) {
+            $table = $table instanceof BackedEnum ? (string) $table->value : $table->name;
+        }
+
         $query = $this->query()->from($table, $as);
 
         return $final ? $query->final() : $query;
@@ -487,14 +493,17 @@ class ClickHouseConnection extends Connection
 
     private function backoff(int $attempt): void
     {
-        $baseMilliseconds = $this->integerConfig('retry_backoff_ms', 100);
+        $milliseconds = $this->integerConfig('retry_backoff_ms', 100);
 
-        if ($baseMilliseconds === 0) {
+        if ($milliseconds === 0) {
             return;
         }
 
-        $milliseconds = min(5000, $baseMilliseconds * (2 ** ($attempt - 1)));
-        usleep($milliseconds * 1000);
+        for ($i = 1; $i < $attempt && $milliseconds < 5000; $i++) {
+            $milliseconds *= 2;
+        }
+
+        usleep(min(5000, $milliseconds) * 1000);
     }
 
     private function stripLeadingSqlTrivia(string $query): string

@@ -20,7 +20,6 @@ trait CompilesWithFill
      * @param  array<array-key, mixed>  $orders
      *
      * @psalm-suppress MixedAssignment Order entries are validated in the loop.
-     * @psalm-suppress PossiblyUndefinedArrayOffset Builder-owned shapes are validated above.
      */
     protected function compileOrders(Builder $query, $orders): string
     {

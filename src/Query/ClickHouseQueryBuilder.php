@@ -53,6 +53,8 @@ class ClickHouseQueryBuilder extends Builder
      *
      * PREWHERE must have its own bucket because it is compiled before WHERE,
      * regardless of the order in which the fluent methods were called.
+     *
+     * @psalm-suppress InvalidPropertyAssignmentValue Laravel declares only the standard binding keys.
      */
     public $bindings = [
         'with' => [],
@@ -97,11 +99,6 @@ class ClickHouseQueryBuilder extends Builder
      *
      * @param  mixed  $value
      * @param  string  $type
-     *
-     * @psalm-suppress MixedArgument Laravel's binding map is extended with ClickHouse buckets.
-     * @psalm-suppress MixedArrayAccess Laravel's binding map is extended with ClickHouse buckets.
-     * @psalm-suppress MixedArrayAssignment Laravel's binding map is extended with ClickHouse buckets.
-     * @psalm-suppress MixedAssignment Laravel's binding map is extended with ClickHouse buckets.
      */
     public function addBinding($value, $type = 'where')
     {
@@ -126,10 +123,6 @@ class ClickHouseQueryBuilder extends Builder
      *
      * @param  list<mixed>  $bindings
      * @param  string  $type
-     *
-     * @psalm-suppress MixedArgument Laravel's binding map is extended with ClickHouse buckets.
-     * @psalm-suppress MixedArrayAssignment Laravel's binding map is extended with ClickHouse buckets.
-     * @psalm-suppress MixedAssignment Laravel's binding map is extended with ClickHouse buckets.
      */
     public function setBindings(array $bindings, $type = 'where')
     {

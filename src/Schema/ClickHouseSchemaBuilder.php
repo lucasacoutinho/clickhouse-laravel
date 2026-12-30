@@ -9,8 +9,6 @@ use UnexpectedValueException;
 
 /**
  * @api
- *
- * @psalm-suppress PropertyNotSetInConstructor Laravel owns the inherited resolver.
  */
 class ClickHouseSchemaBuilder extends Builder
 {

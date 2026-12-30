@@ -163,14 +163,14 @@ trait HasClickHouseJoin
                 throw ClickHouseGrammarException::missingSubqueryAlias();
             }
 
-            [$sql, $bindings] = $this->createSub($table);
-            if (! is_string($sql)) {
+            $compiled = $this->createSub($table);
+            if (! is_string($compiled[0] ?? null) || ! is_array($compiled[1] ?? null)) {
                 throw new \UnexpectedValueException(
-                    'ClickHouse JOIN subqueries must compile to SQL strings.'
+                    'ClickHouse JOIN subqueries must compile to SQL and an array of bindings.'
                 );
             }
 
-            $subquery = $sql;
+            [$subquery, $bindings] = $compiled;
         } else {
             $tableName = $table;
         }

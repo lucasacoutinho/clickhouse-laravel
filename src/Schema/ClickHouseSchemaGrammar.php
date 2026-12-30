@@ -621,7 +621,6 @@ class ClickHouseSchemaGrammar extends Grammar
                 ? "LowCardinality(Nullable({$type}))"
                 : "LowCardinality({$type})";
         } elseif ($nullable && preg_match('/\ALowCardinality\((.*)\)\z/s', $type, $matches)) {
-            /** @psalm-suppress PossiblyUndefinedIntArrayOffset The capture group is required. */
             $innerType = $matches[1];
             $type = str_starts_with($innerType, 'Nullable(')
                 ? $type

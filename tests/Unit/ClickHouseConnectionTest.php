@@ -146,6 +146,14 @@ class ClickHouseConnectionTest extends TestCase
         $this->assertSame('events', $builder->from);
     }
 
+    public function test_table_resolves_enum_values_and_names_before_applying_an_alias(): void
+    {
+        $connection = $this->connection();
+
+        $this->assertSame('events as e', $connection->table(BackedTable::Events, 'e')->from);
+        $this->assertSame('Reports', $connection->table(PlainTable::Reports)->from);
+    }
+
     public function test_table_can_enable_final_with_a_named_argument(): void
     {
         $builder = $this->connection()->table('events', final: true);
@@ -331,4 +339,14 @@ class ClickHouseConnectionTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         $this->connection(['retry_writes' => 'sometimes']);
     }
+}
+
+enum BackedTable: string
+{
+    case Events = 'events';
+}
+
+enum PlainTable
+{
+    case Reports;
 }

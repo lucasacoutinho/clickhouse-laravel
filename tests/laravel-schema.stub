@@ -1,0 +1,27 @@
+<?php
+
+namespace Illuminate\Database\Schema;
+
+// Laravel 12 leaves these properties null until configured. Laravel 13 documents the same defaults.
+/** @psalm-stub-override */
+class Blueprint
+{
+    /** @var string|null */
+    public $engine;
+
+    /** @var string|null */
+    public $charset;
+
+    /** @var string|null */
+    public $collation;
+
+    /** @var string|null */
+    public $after;
+}
+
+/** @psalm-stub-override */
+class Builder
+{
+    /** @var (\Closure(\Illuminate\Database\Connection, string, \Closure|null): Blueprint)|null */
+    protected $resolver;
+}

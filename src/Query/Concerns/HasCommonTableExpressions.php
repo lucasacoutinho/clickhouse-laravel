@@ -116,20 +116,20 @@ trait HasCommonTableExpressions
         }
 
         if ($query instanceof Relation) {
-            [$sql, $bindings] = $this->parseSub($query);
+            $compiled = $this->parseSub($query);
         } else {
             /** @var Closure|Builder|EloquentBuilder<Model> $query */
-            [$sql, $bindings] = $this->createSub($query);
+            $compiled = $this->createSub($query);
         }
 
-        if (! is_string($sql) || ! is_array($bindings)) {
+        if (! is_string($compiled[0] ?? null) || ! is_array($compiled[1] ?? null)) {
             throw new InvalidArgumentException('Could not compile the ClickHouse CTE subquery.');
         }
 
         return $this->withQueryRaw(
-            $sql,
+            $compiled[0],
             $identifier,
-            $bindings,
+            $compiled[1],
             subquery: true,
             recursive: $recursive,
         );
