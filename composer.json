@@ -1,6 +1,6 @@
 {
     "name": "lucasacoutinho/clickhouse-laravel",
-    "description": "ClickHouse database driver for Laravel using native TCP, typed inserts, and no cURL dependency",
+    "description": "ClickHouse driver for Laravel 12 and 13 with Eloquent, migrations, and support for PREWHERE and FINAL.",
     "type": "library",
     "license": "MIT",
     "homepage": "https://github.com/lucasacoutinho/clickhouse-php/tree/main/packages/laravel/laravel-clickhouse",

@@ -1,47 +1,34 @@
-<div align="center">
-  <h1>ClickHouse Laravel</h1>
-  <p>
-    A Laravel database driver for ClickHouse over native TCP, powered by
-    <a href="https://github.com/lucasacoutinho/ext-clickhouse-pdo">pdo_clickhouse</a>.
-  </p>
-  <p>
-    <a href="https://github.com/lucasacoutinho/clickhouse-php/actions/workflows/ci.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/lucasacoutinho/clickhouse-php/ci.yml?branch=main&style=for-the-badge&labelColor=000000"></a>
-    <a href="https://packagist.org/packages/lucasacoutinho/clickhouse-laravel"><img alt="Packagist version" src="https://img.shields.io/packagist/v/lucasacoutinho/clickhouse-laravel?style=for-the-badge&labelColor=000000"></a>
-    <a href="#requirements"><img alt="PHP 8.2 or newer" src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=for-the-badge&logo=php&logoColor=white&labelColor=000000"></a>
-    <a href="https://github.com/lucasacoutinho/clickhouse-laravel/blob/main/LICENSE"><img alt="MIT license" src="https://img.shields.io/github/license/lucasacoutinho/clickhouse-laravel?style=for-the-badge&labelColor=000000"></a>
-  </p>
-</div>
+# ClickHouse for Laravel
 
-## Getting started
+Use Laravel's query builder, Eloquent, and migrations with ClickHouse.
+The driver adds `PREWHERE`, `FINAL`, and other ClickHouse clauses to the
+query builder and sends queries through `pdo_clickhouse`.
 
-This branch targets 1.6.4. Before the matching packages are published,
-build both extensions from their source checkouts. Once published, install
-the pair with [PIE](https://github.com/php/pie).
+[Configuration](#configuration) · [Query builder](#query-builder) · [Eloquent](#eloquent) · [Migrations](#migrations) · [Packagist](https://packagist.org/packages/lucasacoutinho/clickhouse-laravel)
 
-```bash
-pie install "lucasacoutinho/ext-clickhouse:~1.6.4"
-pie install "lucasacoutinho/ext-clickhouse-pdo:~1.6.4"
-```
+## Run your first query
 
-Install the Laravel package:
+[Install the two PHP extensions](https://github.com/lucasacoutinho/clickhouse-php/blob/main/INSTALL.md),
+then run this command in a Laravel 12 or 13 application.
 
 ```bash
 composer require lucasacoutinho/clickhouse-laravel
 ```
 
-Laravel discovers `ClickHouseServiceProvider` automatically. Publish the
-package configuration:
+Laravel discovers the service provider and registers the `clickhouse`
+connection. An existing entry in `config/database.php` takes precedence.
 
-```bash
-php artisan vendor:publish --tag=clickhouse-config
+List the tables in the system database to check the connection.
+
+```php
+use Illuminate\Support\Facades\DB;
+
+$tables = DB::connection('clickhouse')
+	->table('system.tables')
+	->where('database', 'system')
+	->orderBy('name')
+	->pluck('name');
 ```
-
-The package registers the configured `clickhouse` connection when the
-application has not already defined a connection with that name. An explicit
-entry in `config/database.php` takes precedence.
-
-Laravel's query builder, Eloquent, query logging, bindings, and schema builder
-all use the native driver. The package does not add an HTTP or cURL transport.
 
 ## Requirements
 
@@ -53,18 +40,23 @@ all use the native driver. The package does not add an HTTP or cURL transport.
 | `ext-pdo_clickhouse` | 1.6.4 or newer within 1.6.x |
 | ClickHouse | 26.3 or newer recommended |
 
-The two native extensions share C++ types, so their minor release lines must
-match. Use the same patch of both for the native block API.
-Starting with v1.6.4, this package and both extensions share a release number.
-Release CI tests those exact extension tags against ClickHouse 26.3, 26.6,
-and 26.8.
+The requirements above apply to the 1.6.4 source tree. For the published
+Laravel 1.4.3 package, use the 1.6.3 drivers. Build both extensions from
+the same version because they share C++ types.
 
 The default native TCP port is `9000`. TLS endpoints, including ClickHouse
 Cloud, commonly use port `9440`.
 
 ## Configuration
 
-The published `config/clickhouse.php` reads these environment variables:
+Set connection options in `.env`. To edit the defaults in
+`config/clickhouse.php`, publish the configuration file.
+
+```bash
+php artisan vendor:publish --tag=clickhouse-config
+```
+
+The package reads these settings from the environment.
 
 ```dotenv
 CLICKHOUSE_CONNECTION=clickhouse
@@ -361,8 +353,8 @@ DB::connection('clickhouse')
     ->insert($rows);
 ```
 
-Use `insertNative()` with an explicit column type map to send blocks over
-the active PDO connection. The column names must match each input row.
+In 1.6.4, `insertNative()` sends typed blocks over the active PDO connection.
+Specify the ClickHouse type for each column. The column names must match each input row.
 Pass PHP scalars, arrays and nulls. Use decimal strings for exact amounts.
 
 ```php
@@ -385,6 +377,8 @@ types must match the table. Integers represent whole decimal units. The
 driver rejects excess fractional digits and precision above 38.
 
 ### Streaming and query IDs
+
+Version 1.6.4 adds query IDs and block streaming to the Laravel connection.
 
 ```php
 $db = DB::connection('clickhouse');
@@ -654,34 +648,16 @@ or atomicity.
 
 ## Performance
 
-The package uses ClickHouse's native TCP protocol through `pdo_clickhouse`.
-A reproducible Docker microbenchmark compares that path with
-`laravel-clickhouse/laravel-clickhouse`'s default Guzzle HTTP transport across
-connection, point-query, aggregate, result-materialization, and insert
-workloads.
-
-See [benchmarks/README.md](benchmarks/README.md) for the methodology, measured
-reference result, caveats, and the one-command runner.
+The [benchmark guide](benchmarks/README.md) includes the queries, Docker
+setup, and timings for reads and inserts. Run it against your ClickHouse
+version before choosing an insert method.
 
 ## Development
 
-```bash
-composer validate --strict
-composer format:check
-composer analyse
-composer test:unit
-composer test:integration
-```
-
-`composer analyse` runs PHPStan at level `max` and Psalm at error level 1.
-Both analyze `src/` without a generated baseline; the only suppressions are
-documented compatibility or framework-boundary cases.
-
-Integration tests expect native ClickHouse instances on `127.0.0.1:9000` and
-`127.0.0.1:9001`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the complete
-workflow. Maintainers should use the gated process in
-[RELEASING.md](RELEASING.md) for tagged releases.
+Run `composer check` for Pint, PHPStan, Psalm, and the unit tests.
+Run `composer test:integration` with ClickHouse servers on ports `9000`
+and `9001`. See [Contributing](CONTRIBUTING.md) for the connection settings.
 
 ## License
 
-MIT
+[MIT](LICENSE)
