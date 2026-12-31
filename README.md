@@ -40,9 +40,7 @@ $tables = DB::connection('clickhouse')
 | `ext-pdo_clickhouse` | 1.6.4 or newer within 1.6.x |
 | ClickHouse | 26.3 or newer recommended |
 
-The requirements above apply to the 1.6.4 source tree. For the published
-Laravel 1.4.3 package, use the 1.6.3 drivers. Build both extensions from
-the same version because they share C++ types.
+Install both extensions at the same version because they share C++ types.
 
 The default native TCP port is `9000`. TLS endpoints, including ClickHouse
 Cloud, commonly use port `9440`.

@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.6.4] - 2026-12-30
+
 ### Added
 
 - Stream results with `cursor()` and send typed blocks with `insertNative()`
@@ -204,7 +206,8 @@ All notable changes to this project will be documented in this file.
 - Cluster writes are no longer fanned out by the Laravel client.
 - `ClickHouseModel` no longer disables Laravel mass-assignment protection.
 
-[Unreleased]: https://github.com/lucasacoutinho/clickhouse-laravel/compare/v1.4.3...HEAD
+[Unreleased]: https://github.com/lucasacoutinho/clickhouse-laravel/compare/v1.6.4...HEAD
+[1.6.4]: https://github.com/lucasacoutinho/clickhouse-laravel/compare/v1.4.3...v1.6.4
 [1.4.3]: https://github.com/lucasacoutinho/clickhouse-laravel/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/lucasacoutinho/clickhouse-laravel/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/lucasacoutinho/clickhouse-laravel/compare/v1.4.0...v1.4.1
