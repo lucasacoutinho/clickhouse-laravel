@@ -139,6 +139,26 @@ class InsertTest extends TestCase
         }
     }
 
+    public function test_native_values_are_checked_in_later_columns_and_nested_arrays_before_writing(): void
+    {
+        $connection = $this->clickhouse();
+        $connection->beforeExecuting(fn () => $this->fail('A chunk was sent before validation.'));
+        $types = ['id' => 'UInt32', 'tags' => 'Array(Nullable(String))', 'enabled' => 'Bool'];
+        $first = ['id' => 1, 'tags' => ['web', null], 'enabled' => true];
+
+        foreach ([
+            ['id' => 2, 'tags' => [], 'enabled' => new Expression('1')],
+            ['id' => 2, 'tags' => ['web', [new Expression('now()')]], 'enabled' => false],
+        ] as $invalid) {
+            try {
+                $connection->table('events')->insertNative([$first, $invalid], $types, 1);
+                $this->fail('Invalid native value was accepted.');
+            } catch (InvalidArgumentException $exception) {
+                $this->assertStringContainsString('scalar, array or null', $exception->getMessage());
+            }
+        }
+    }
+
     public function test_native_inserts_require_a_type_map_and_plain_values(): void
     {
         $query = $this->clickhouse()->table('events');

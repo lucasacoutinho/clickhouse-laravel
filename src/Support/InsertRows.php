@@ -104,13 +104,23 @@ final class InsertRows
         }
 
         if ($native) {
-            array_walk_recursive($row, static function (mixed $value): void {
-                if ($value !== null && ! is_scalar($value)) {
-                    throw new InvalidArgumentException(
-                        'ClickHouse native inserts require scalar, array or null values.'
-                    );
+            /** @psalm-suppress MixedAssignment Each cell is validated before encoding. */
+            foreach ($row as $value) {
+                if (is_array($value)) {
+                    array_walk_recursive($value, self::validateNativeValue(...));
+                } else {
+                    self::validateNativeValue($value);
                 }
-            });
+            }
+        }
+    }
+
+    private static function validateNativeValue(mixed $value): void
+    {
+        if ($value !== null && ! is_scalar($value)) {
+            throw new InvalidArgumentException(
+                'ClickHouse native inserts require scalar, array or null values.'
+            );
         }
     }
 

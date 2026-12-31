@@ -25,6 +25,8 @@ All notable changes to this project will be documented in this file.
   release against the matching extension tags.
 - Compile booleans directly in literal inserts and accept generators in
   `insertChunked()`.
+- Validate scalar fields in `insertNative()` directly and reserve recursive
+  validation for nested arrays.
 
 ## [1.4.3] - 2026-11-26
 
