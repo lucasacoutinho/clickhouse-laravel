@@ -16,19 +16,22 @@ conversion. It excludes setup, warmups and validation.
 
 Each [driver](drivers.php) ran first in one of five rounds. The
 [dataset](setup.sql) has one million rows ordered by ID. The two fetch
-queries return a 64-byte string with each row.
+queries return the same 64-byte string in every row. The native extension
+reuses the PHP string for equal values in consecutive rows of a block.
+Distinct values require separate allocations. Peak RSS covers the whole
+driver run.
 
 | Workload | Native | PDO ClickHouse | one-ck | smi2 | PDO MySQL |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Connect and run `SELECT 1` | 2.15 | 1.94 | 1.93 | 2.74 | 1.74 |
-| Reuse a connection for `SELECT 1` | 1.05 | 1.09 | 0.85 | 2.87 | 0.50 |
-| Look up one ID | 1.97 | 1.99 | 1.68 | 4.57 | 1.29 |
-| Group 1 million rows | 7.34 | 7.36 | 6.52 | 11.61 | 5.94 |
-| Fetch 1,000 rows | 3.53 | 3.76 | 3.29 | 7.88 | 3.79 |
-| Fetch 100,000 rows | 21.72 | 20.07 | 86.85 | 151.54 | 52.76 |
-| Insert 100 rows | 1.72 | 1.75 | 1.42 | 2.55 | 1.44 |
-| Insert 10,000 rows | 6.95 | 6.46 | 9.59 | 18.46 | 4.70 |
-| Peak PHP process RSS (MiB) | 81.0 | 91.3 | 84.1 | 163.9 | 89.9 |
+| Connect and run `SELECT 1` | 2.36 | 2.17 | 2.04 | 2.72 | 2.15 |
+| Reuse a connection for `SELECT 1` | 1.17 | 1.17 | 0.95 | 2.90 | 0.51 |
+| Look up one ID | 2.29 | 2.54 | 2.03 | 4.38 | 1.50 |
+| Group 1 million rows | 10.17 | 9.80 | 10.47 | 13.11 | 9.17 |
+| Fetch 1,000 rows | 4.11 | 4.87 | 4.37 | 8.04 | 4.47 |
+| Fetch 100,000 rows | 21.72 | 27.27 | 84.13 | 199.16 | 75.56 |
+| Insert 100 rows | 1.99 | 1.66 | 1.83 | 2.52 | 1.17 |
+| Insert 10,000 rows | 4.59 | 8.28 | 11.18 | 22.73 | 6.46 |
+| Peak PHP process RSS (MiB) | 71.9 | 91.2 | 84.1 | 163.8 | 90.0 |
 
 The native extension, PDO ClickHouse and `lizhichao/one-ck` 0.2.9 use
 ClickHouse's TCP protocol. `smi2/phpclickhouse` 1.26.1230 uses HTTP.
@@ -36,11 +39,11 @@ PDO MySQL connects to ClickHouse's MySQL port. The clients use their own
 insert APIs. Both PDO drivers send multi-row SQL statements.
 
 **Timings varied between rounds.** For 100,000 rows, the native client's
-round medians ranged from 16.59 to 29.84 ms and PDO ClickHouse ranged
-from 15.98 to 28.03 ms. The difference between these two drivers is
+round medians ranged from 14.00 to 26.94 ms and PDO ClickHouse ranged
+from 16.27 to 32.07 ms. The difference between these two drivers is
 smaller than the variation within each driver.
 
-Across all 40 driver and workload pairs, the median spread was 50%.
+Across all 40 driver and workload pairs, the median spread was 48.3%.
 Spread is the difference between the slowest and fastest round medians
 divided by the median across rounds.
 
@@ -52,12 +55,12 @@ uses `laravel-clickhouse/laravel-clickhouse` 1.5.2 with Guzzle 8.9.1.
 
 | Workload | Native TCP | HTTP |
 | --- | ---: | ---: |
-| Connect and run `SELECT 1` | 2.32 | 2.17 |
-| Reuse a connection for `SELECT 1` | 0.99 | 2.22 |
-| Look up one ID | 1.47 | 2.81 |
-| Group 1 million rows | 5.56 | 7.00 |
-| Fetch 1,000 rows | 3.04 | 4.94 |
-| Insert 100 rows | 1.60 | 2.63 |
+| Connect and run `SELECT 1` | 2.61 | 3.46 |
+| Reuse a connection for `SELECT 1` | 1.18 | 3.37 |
+| Look up one ID | 2.15 | 4.72 |
+| Group 1 million rows | 9.25 | 12.31 |
+| Fetch 1,000 rows | 4.05 | 7.68 |
+| Insert 100 rows | 1.95 | 4.26 |
 
 Both the PHP and Laravel comparisons use synchronous inserts into a
 `Null` table. ClickHouse counts the rows and discards them. The runner
@@ -71,10 +74,10 @@ includes 25 timed samples per read and 15 per insert method.
 
 | Column values | Native | PDO ClickHouse | Laravel |
 | --- | ---: | ---: | ---: |
-| Decimal64 | 2.29 | 2.17 | 3.02 |
-| Array of 32 UInt32 values | 6.01 | 6.07 | 6.30 |
-| Map with eight entries | 4.66 | 4.14 | 4.98 |
-| Invoice subtotal, tax and total | 3.65 | 3.55 | 4.56 |
+| Decimal64 | 3.69 | 4.25 | 5.54 |
+| Array of 32 UInt32 values | 8.76 | 9.65 | 10.47 |
+| Map with eight entries | 7.52 | 7.32 | 8.26 |
+| Invoice subtotal, tax and total | 7.30 | 6.25 | 7.24 |
 
 The Laravel write test inserts 10,000 rows into a temporary `Memory` table.
 The last two cases use identical data. After each write the runner checks
@@ -82,9 +85,9 @@ all fields and the number of distinct IDs, then truncates the table.
 
 | Insert method | Median (ms) |
 | --- | ---: |
-| SQL, four columns | 7.82 |
-| SQL, including a boolean | 8.09 |
-| Typed block with `insertNative()`, including a boolean | 7.13 |
+| SQL, four columns | 12.79 |
+| SQL, including a boolean | 11.65 |
+| Typed block with `insertNative()`, including a boolean | 8.30 |
 
 ## Streaming memory
 
@@ -96,10 +99,10 @@ raises its byte limit to 256 MiB.
 
 | Read method | Peak RSS (MiB) |
 | --- | ---: |
-| Native `nextBlock()` and `toArray()` | 32.8 |
-| PDO, buffered | 177.6 |
-| PDO, streaming | 31.6 |
-| Laravel `cursor()` | 31.7 |
+| Native `nextBlock()` and `toArray()` | 32.3 |
+| PDO, buffered | 177.7 |
+| PDO, streaming | 31.7 |
+| Laravel `cursor()` | 31.9 |
 
 ## Run the benchmarks
 
